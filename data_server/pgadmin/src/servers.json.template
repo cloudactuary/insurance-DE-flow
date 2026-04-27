@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "policies_prod_data",
+      "Group": "Servers",
+      "Host": "pols_db",
+      "Port": "${DB_PORT}",
+      "MaintenanceDB": "${POSTGRES_MAIN_DB}",
+      "Username": "${POSTGRES_ADMIN}",
+      "SSLMode": "prefer"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+services:
+  pols_db:
+    container_name: pol_data_pg
+    image: postgres:latest
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_MAIN_DB}
+      TZ: Asia/Jerusalem
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MAIN_DB}"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - pols_db_data:/var/lib/postgresql/data
+      - ./postgres/src/init.sh:/usr/local/bin/init.sh
+      - ./postgres/src/init.sql:/usr/local/bin/init.sql
+    post_start:
+      - command: chmod +x /usr/local/bin/init.sh
+      - command: /usr/local/bin/init.sh
+    env_file:
+      - .env
+    networks:
+      - pg_t_network
+
+  seeder:
+    build: ./seeder
+    depends_on:
+      - pols_db
+
+  pgadmin:
+    container_name: pgadmin_container
+    image: dpage/pgadmin4
+    profiles:
+      - w_pgadmin
+    depends_on:
+      pols_db:
+        condition: service_started
+    networks:
+      - pg_t_network
+    restart: always
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_EMAIL}
+      - PGADMIN_DEFAULT_PASSWORD=${POSTGRES_ADMIN_PASSWORD}
+      - PGADMIN_CONFIG_ENABLE_PSQL="True"
+      - PGADMIN_CONFIG_SERVERS_JSON='/var/lib/pgadmin/servers.json'
+      - POSTGRES_ADMIN=${POSTGRES_ADMIN}
+      - POSTGRES_ADMIN_PASSWORD=${POSTGRES_ADMIN_PASSWORD}
+      - POSTGRES_MAIN_DB=${POSTGRES_MAIN_DB}
+      - DB_PORT=${DB_PORT}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin/storage
+    ports:
+      - "5050:80"
+
+volumes:
+  pols_db_data:
+  pgadmin_data:
+    driver: local
+
+networks:
+  pg_t_network:
+    driver: bridge
