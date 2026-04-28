@@ -1,19 +1,13 @@
 services:
   pols_db:
-    container_name: pol_data_pg
+    container_name: ${PG_CONTAINER_NAME}
     image: postgres:latest
     restart: always
     environment:
-      POSTGRES_USER: ${POSTGRES_ADMIN}
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_MAIN_DB}
-      TZ: Asia/Jerusalem
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MAIN_DB}"]
-      interval: 1m30s
-      timeout: 30s
-      retries: 5
-      start_period: 30s
+      - POSTGRES_USER=${PG_ADMIN}
+      - POSTGRES_PASSWORD=${PG_ADMIN_PASSWORD}
+      - POSTGRES_DB=${PG_MAIN_DB}
+      - TZ=Asia/Jerusalem
     volumes:
       - pols_db_data:/var/lib/postgresql/data
       - ./postgres/src/init.sh:/usr/local/bin/init.sh
@@ -21,15 +15,14 @@ services:
     post_start:
       - command: chmod +x /usr/local/bin/init.sh
       - command: /usr/local/bin/init.sh
-    env_file:
-      - .env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_MAIN_DB}"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
     networks:
       - pg_t_network
-
-  seeder:
-    build: ./seeder
-    depends_on:
-      - pols_db
 
   pgadmin:
     container_name: pgadmin_container
@@ -44,23 +37,22 @@ services:
     restart: always
     environment:
       - PGADMIN_DEFAULT_EMAIL=${PGADMIN_EMAIL}
-      - PGADMIN_DEFAULT_PASSWORD=${POSTGRES_ADMIN_PASSWORD}
+      - PGADMIN_DEFAULT_PASSWORD=${PG_ADMIN_PASSWORD}
       - PGADMIN_CONFIG_ENABLE_PSQL="True"
-      - PGADMIN_CONFIG_SERVERS_JSON='/var/lib/pgadmin/servers.json'
-      - POSTGRES_ADMIN=${POSTGRES_ADMIN}
-      - POSTGRES_ADMIN_PASSWORD=${POSTGRES_ADMIN_PASSWORD}
-      - POSTGRES_MAIN_DB=${POSTGRES_MAIN_DB}
-      - DB_PORT=${DB_PORT}
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin/storage
     ports:
       - "5050:80"
+    env_file:
+      - .env
 
 volumes:
   pols_db_data:
-  pgadmin_data:
     driver: local
 
 networks:
   pg_t_network:
     driver: bridge
+
+
+
+# docker compose --profile w_pgadmin up -d --build --force-recreate
+# docker compose --profile w_pgadmin down -v --remove-orphans
