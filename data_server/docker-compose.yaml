@@ -16,13 +16,28 @@ services:
       - command: chmod +x /usr/local/bin/init.sh
       - command: /usr/local/bin/init.sh
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${PG_MAIN_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${PG_ADMIN} -d ${PG_MAIN_DB}"]
       interval: 1m30s
-      timeout: 30s
+      timeout: 25s
       retries: 5
-      start_period: 30s
+      start_period: 20s
     networks:
       - pg_t_network
+
+  seeder:
+    build:
+      context:
+       ./seeder
+    depends_on:
+      pols_db:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://${PG_ADMIN}:${PG_ADMIN_PASSWORD}@${PG_CONTAINER_NAME}:${DB_PORT}/${PG_MAIN_DB}
+    env_file:
+      - .env
+    networks:
+      - pg_t_network
+
 
   pgadmin:
     container_name: pgadmin_container

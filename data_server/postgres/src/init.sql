@@ -51,15 +51,15 @@ CREATE TABLE IF NOT EXISTS prod.vehicle_policies (
     young_driver_expiriance integer NOT NULL,
     agent_id BIGINT NOT NULL REFERENCES prod.agents(agent_id),
     vehicle_id BIGINT NOT NULL,
-    insurance_limit integer,
-    deductible integer,
+    insurance_limit BIGINT,
+    deductible BIGINT,
     ncd1 integer NULL,
     ncd2 integer NULL,
     ncd3 integer NULL,
     premium float NULL,
 
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at DATE DEFAULT CURRENT_DATE,
+    updated_at DATE DEFAULT CURRENT_DATE,
     UNIQUE ("pol_no", "endorsment_id")
 );
 
@@ -71,8 +71,8 @@ CREATE TABLE IF NOT EXISTS prod.CLAIMS (
     claim_type int,
     total_cost decimal,
 
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at DATE DEFAULT CURRENT_DATE,
+    updated_at DATE DEFAULT CURRENT_DATE
 );
 
 /* production schema */
