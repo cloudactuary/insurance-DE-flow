@@ -5,3 +5,7 @@ faker-vehicle
 polars
 adbc-driver-postgresql
 psycopg2
+ipykernel
+python-dotenv
+docker
+sqlalchemy

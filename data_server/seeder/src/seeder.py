@@ -1,3 +1,4 @@
+# %%
 import numpy as np
 from faker import Faker
 from faker_vehicle import VehicleProvider
@@ -5,42 +6,70 @@ import polars as pl
 import random
 from datetime import datetime, timedelta
 import os
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, insert, text
 
-
-#############################################
-## Wait to server to start
-
-import time
-import psycopg2
-
-
-def is_server_up() -> bool:
-    df_url = os.getenv("DATABASE_URL")
-    attempts = 0
-
-    while attempts < 60:
-        try:
-            conn = psycopg2.connect(df_url)
-            return True
-        except psycopg2.OperationalError as e:
-            print("not ready")
-            print(e)
-
-            attempts += 1
-            time.sleep(5)
-    raise Exception("Server not ready")
-
-is_server_up()
-
-#######################################################
-
+# %%
 fake = Faker(['en_US'])
 
-clients_N = 100_000
+
+# %%
+load_dotenv()
+
+uri = os.getenv("DATABASE_URL")
+print(uri)
+
+# %%
+# in dev start docker and run there the script
+if os.getenv('PROD_ENV') == 'false':
+
+    import docker
+    client = docker.from_env()
+    container_name = 'pg_test'
+
+    try:
+        container = client.containers.get(container_name)
+
+        if container.status != "running":
+            print(f"Starting container: {container_name}")
+            container.start()
+        else:
+            print(f"Container {container_name} is already running.")
+
+    except docker.errors.NotFound:
+        print(f"Container {container_name} does not exist. Creating and starting...")
+        # Optional: logic to create/run if it doesn't exist
+        client.containers.run("postgres:latest",
+                        name=container_name,
+                        environment = {'POSTGRES_PASSWORD': 'pass123'},
+                        ports = {'5432': 5432},
+                        detach=True
+        )
+        import time
+        time.sleep(3)
+        with create_engine(uri).connect() as conn:
+            with open("../../postgres/src/init.sql") as f:
+                sql_text = f.read()
+                conn.execute(text(sql_text))
+                conn.commit()
+
+# %%
+
+
+# %%
+# Check if container has data
+try:
+    print(pl.read_database_uri(query = "SELECT EXISTS(SELECT 1 FROM prod.clients)", uri = uri))
+except Exception:
+    pass
+
+# %%
+clients_N = 10_000
 MIN_YEAR = 2015
 NUM_YEARS = 10
 
-# 1. generate age of clinet at the time of join. generated from truncated normal distribution
+# %%
+# generate age of clinet at the time of join. generated from truncated normal distribution
 from scipy.stats import truncnorm
 # age of year of join
 low, high = 17, 90
@@ -49,9 +78,26 @@ mean, sd = 35, 15
 # Calculate the bounds in standard deviation units
 a = (low - mean) / sd
 b = (high - mean) / sd
-############################################################################################
 
-# Create Client table
+
+# %% [markdown]
+# ## random generate columns of data
+# 
+# - `join_date` - generate clients that join last 10 years
+# - `client_age` - generate age with truncated normal distribution
+# - `bod` - from `join_date` generate date of bod and move back for `client_age`
+# - `first_name` - generated from faker package
+# - `surname` - generated from faker package
+# - `gender` - random value [0, 1]
+# - `city` - generated from faker package
+# - `street_name` - generated from faker package
+# - `house_number` - generated from faker package
+# - `phone_number` - generated from faker package
+
+# %%
+
+
+# %%
 df_clients = pl.DataFrame({
     'join_year': (np.random.default_rng().integers(0, NUM_YEARS + 1, size = clients_N)) + MIN_YEAR,
     'join_month': np.random.default_rng().integers(1, 13, size = clients_N),
@@ -75,9 +121,9 @@ df_clients = pl.DataFrame({
     pl.Series([fake.email() for _ in range(clients_N)]).alias("email"),
 )
 
-# make uri to connect to dynamic server
+df_clients.head(5)
 
-uri = os.getenv("DATABASE_URL")
+# %%
 
 df_clients.select(
     "join_date",
@@ -92,9 +138,8 @@ df_clients.select(
     "email",
 ).write_database(table_name = "prod.clients", connection = uri, if_table_exists = "append", engine = "adbc")
 
-print("clients done")
 
-## Vehicle table
+# %%
 vehicle_N = 3000
 fake.add_provider(VehicleProvider)
 
@@ -110,40 +155,50 @@ df_vehicles = pl.DataFrame({
     "fuel_type": random.choices(['disel', 'petrol', 'hybrid', 'gas', 'electric', 'unknown'], k = vehicle_N),
     "transmission": random.choices(['manual', 'auto', 'robotic'], k = vehicle_N),
     "color": [fake.color_name() for _ in range(vehicle_N)],
-}).with_columns(
+}).unique(subset = "plate_id").with_columns(
     pl.col("horse_power", "engine_capacity", "number_seats").cast(pl.Int32)
 )
 
+df_vehicles.head()
+
+# %%
+# uri = "postgresql://postgres:pass123@localhost:5432/postgres"
+
 df_vehicles.write_database(table_name = "prod.vehicles", connection = uri, if_table_exists = "append", engine = "adbc")
 
-print("vehicles done")
-#################################################################
 
-## Agent Name
+# %% [markdown]
+# ## Agent name
+
+# %%
 agent_N = 200
 
 df_agents = pl.DataFrame({
-    "name": [fake.name() for _ in range(agent_N)]
-}).select(
-    pl.int_range(1, agent_N + 1).alias("agent_id"),
-    pl.col("name")
-)
+    "name": [fake.unique.name() for _ in range(agent_N)]
+})
+
+# %%
+# uri = "postgresql://postgres:pass123@localhost:5432/postgres"
 
 df_agents.write_database(table_name = "prod.agents", connection = uri, if_table_exists = "append", engine = "adbc")
-print("agents done")
-#################################################################
 
 
+# %% [markdown]
+# ## Generate policies
+# For each client I will generate from `X~Poiss(2)` distribution number of times the client will start car insurance in period of 10 year.
+# <br>For simplicity I do not link factors for profile of client (like age/claim history).
+
+# %%
 # Parameters
 weibull_shape = 0.85  # k < 1: Loyalty increases over time
 weibull_scale = 3  # Average stay approx 3-4 years
 poisson_lambda = 1.5 # Average gap of 1.05 years if they return
 winback_prob = 0.2  # 15% chance to even consider returning
 
-
-
+# %%
 SIMULATION_END_DT = datetime(df_clients['join_date'].dt.year().max() + 1, 1, 1)
 
+# generate star-end of policies
 for i in range(1, 4):
     start_col = f"start_date_{i}"
     end_col = f"end_date_{i}"
@@ -185,7 +240,9 @@ for i in range(1, 4):
         ).otherwise(None).alias(end_col)
     )
 
+print(df_clients.head())
 
+# %%
 df_policies = df_clients.select(
     "id",
     "start_date_1",
@@ -199,6 +256,8 @@ df_policies = df_clients.select(
     "pol_type_3",
 )
 
+# convert policies ranges to different policies rows
+# concatinate all policies periods
 df_policies = pl.concat(
     [
         df_policies.filter(
@@ -255,7 +314,12 @@ df_policies = df_policies.select(
     pl.min_horizontal(pl.col("main_driver_expiriance"), pl.col("young_driver_expiriance")).alias("young_driver_expiriance")
 )
 
-# endorsments
+print(df_policies.head())
+
+# %% [markdown]
+# ### Add endorments
+
+# %%
 # calculate zero inflated Poiss for number of endorsments for policy
 list_df = []
 zero_p = .15
@@ -288,6 +352,12 @@ df_policies1 = df_policies.with_columns(
     ).alias("endorsment_end_dt")
 ).drop("time_delta")
 
+# %%
+# changes of column in addorsment dict
+# key - columns name that will change
+# value - tuple of:
+#   - probability
+#   - function of change - this is very abstract func, that not realy used in realworld apps
 
 changes_dict = {
     "main_driver_age": (.3, np.random.gamma(shape = 100, scale = 5, size = df_policies1.height) * random.choices([-1, 1], k = df_policies1.height)),
@@ -320,6 +390,14 @@ df_policies2 = pl.concat(
     pl.exclude(*[f"{c}_val" for c in changes_dict.keys()] + ["change_type"])
 )
 
+
+# %%
+print(df_policies2.shape)
+print(df_policies2.head(1))
+
+# %%
+# uri = "postgresql://postgres:pass123@localhost:5432/postgres"
+
 df_policies2.select(
     "pol_no",
     "pol_type",
@@ -344,6 +422,6 @@ df_policies2.select(
     pl.col("endorsment_start_dt").dt.offset_by("-1mo").dt.truncate("1mo").alias("created_at"),
     pl.col("endorsment_start_dt").dt.offset_by("-1mo").dt.truncate("1mo").alias("updated_at"),
 ).write_database(table_name = "prod.vehicle_policies", connection = uri, if_table_exists = "append", engine = "adbc")
+print("done")
 
-print("policies done")
-#################################################################
+

@@ -123,9 +123,6 @@ data/
 # For Docker logs
 logs/
 
-# notebooks
-*.ipynb
-
 # secrets
 secrets*
 
