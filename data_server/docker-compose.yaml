@@ -38,6 +38,27 @@ services:
     networks:
       - pg_t_network
 
+  policy-gen-api:
+    build: ./api
+    depends_on:
+      pols_db:
+        condition: service_healthy
+      seeder:
+        condition: service_completed_successfully
+    ports:
+      - "5051:8000"
+    environment:
+      - DATABASE_URL=postgresql://${PG_ADMIN}:${PG_ADMIN_PASSWORD}@${PG_CONTAINER_NAME}:${DB_PORT}/${PG_MAIN_DB}
+      - REDIS_HOST=redis4API
+    networks:
+      - pg_t_network
+  
+  redis:
+    container_name: redis4API
+    image: redis:latest
+    restart: always
+    networks:
+      - pg_t_network
 
   pgadmin:
     container_name: pgadmin_container
