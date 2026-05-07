@@ -5,8 +5,8 @@
       "Group": "Servers",
       "Host": "pols_db",
       "Port": "${DB_PORT}",
-      "MaintenanceDB": "${POSTGRES_MAIN_DB}",
-      "Username": "${POSTGRES_ADMIN}",
+      "MaintenanceDB": "${PG_MAIN_DB}",
+      "Username": "${PG_ADMIN}",
       "SSLMode": "prefer"
     }
   }

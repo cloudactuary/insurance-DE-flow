@@ -1,0 +1,9 @@
+numpy
+Faker
+scipy
+faker-vehicle
+polars
+adbc-driver-postgresql
+psycopg2
+python-dotenv
+sqlalchemy

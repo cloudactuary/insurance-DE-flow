@@ -1,0 +1,17 @@
+FROM python:3.12-trixie
+
+RUN apt update && apt upgrade -y
+
+WORKDIR /app
+
+RUN --mount=type=bind,source=./src,target=/tmp/app,readonly=true \
+    python3 -m venv venv \
+    && /app/venv/bin/python3 -m pip install --no-cache-dir -U pip wheel setuptools \
+    && /app/venv/bin/pip install -r /tmp/app/requirements.txt --no-cache-dir
+
+ENV PATH="/app/venv/bin:$PATH"
+ENV PYTHONUNBUFFERED=1
+
+COPY ./src/*.py /app
+
+CMD ["python3", "/app/main.py"]
