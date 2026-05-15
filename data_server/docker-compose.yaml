@@ -41,11 +41,13 @@ services:
         condition: service_healthy
       seeder:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     ports:
       - "5051:8000"
     environment:
       - DATABASE_URL=postgresql://${PG_ADMIN}:${PG_ADMIN_PASSWORD}@${PG_CONTAINER_NAME}:${DB_PORT}/${PG_MAIN_DB}
-      - REDIS_HOST=redis4API
+      - REDIS_HOST=redis://redis4API:6379
     networks:
       - pg_t_network
   
@@ -53,6 +55,11 @@ services:
     container_name: redis4API
     image: redis:latest
     restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - pg_t_network
 
