@@ -10,11 +10,7 @@ services:
       - TZ=Asia/Jerusalem
     volumes:
       - pols_db_data:/var/lib/postgresql/data
-      - ./postgres/src/init.sh:/usr/local/bin/init.sh
-      - ./postgres/src/init.sql:/usr/local/bin/init.sql
-    post_start:
-      - command: chmod +x /usr/local/bin/init.sh
-      - command: /usr/local/bin/init.sh
+      - ./postgres/src/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PG_ADMIN} -d ${PG_MAIN_DB}"]
       interval: 1m30s
