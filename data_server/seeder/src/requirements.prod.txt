@@ -7,3 +7,5 @@ adbc-driver-postgresql
 psycopg2
 python-dotenv
 sqlalchemy
+pyarrow
+connectorx

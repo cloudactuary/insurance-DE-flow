@@ -9,3 +9,5 @@ ipykernel
 python-dotenv
 docker
 sqlalchemy
+connectorx
+pyarrow

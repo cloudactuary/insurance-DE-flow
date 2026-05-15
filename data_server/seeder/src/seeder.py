@@ -58,13 +58,26 @@ if os.getenv('PROD_ENV') == 'false':
 
 # %%
 # Check if container has data
+import sys
+
 try:
-    print(pl.read_database_uri(query = "SELECT EXISTS(SELECT 1 FROM prod.clients)", uri = uri))
-except Exception:
-    pass
+    cnt = pl.read_database_uri(query = "SELECT EXISTS(SELECT 1 FROM prod.clients)", uri = uri)
+    if cnt.item(0, 0):
+        print("data already in container")
+        sys.exit()
+    print("continue")
+except RuntimeError as ex:
+    print("RuntimeError:")
+    print(str(ex))
+except Exception as ex:
+    print("Other exception")
+    print(str(ex))
+#     import sys
+#     print(ex)
+#     # sys.exit() 
 
 # %%
-clients_N = 10_000
+clients_N = 100_000
 MIN_YEAR = 2015
 NUM_YEARS = 10
 
